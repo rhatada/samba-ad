@@ -1,0 +1,71 @@
+services:
+  samba-ad:
+    image: smblds/smblds:latest
+    hostname: dc
+    environment:
+      - REALM=CORP.LOCAL
+      - DOMAIN=CORP
+      - ADMINPASS=P@ssw0rd!2024
+      - INSECURE_LDAP=true
+      - INSECURE_PASSWORDSETTINGS=true
+    ports:
+      - "3389:389"
+      - "6360:636"
+    volumes:
+      - samba-data:/var/lib/samba
+    healthcheck:
+      test: ["CMD-SHELL", "samba-tool domain info 127.0.0.1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app:z
+    environment:
+      - LDAP_HOST=ldap://samba-ad
+      - LDAP_BASE_DN=DC=corp,DC=local
+      - LDAP_BIND_DN=CN=Administrator,CN=Users,DC=corp,DC=local
+      - LDAP_BIND_PASSWORD=P@ssw0rd!2024
+      - LDAP_USER_SEARCH_BASE=CN=Users,DC=corp,DC=local
+      - LDAP_MFA_REQUIRED_GROUPS=MFA-Required
+      - REDIS_URL=redis://redis:6379/0
+      - SESSION_TTL=3600
+      - SECRET_KEY=dev-secret-key-change-in-production
+    depends_on:
+      samba-ad:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app:z
+      - frontend-node-modules:/app/node_modules
+    environment:
+      - API_URL=http://backend:8000
+    depends_on:
+      - backend
+
+volumes:
+  samba-data:
+  frontend-node-modules:
