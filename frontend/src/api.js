@@ -1,11 +1,14 @@
 const API_BASE = "/api";
 
-async function request(path, options = {}) {
-  const headers = { "Content-Type": "application/json", ...options.headers };
+async function request(path, token, options = {}) {
+  const headers = {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...options.headers,
+  };
   const res = await fetch(`${API_BASE}${path}`, {
     ...options,
     headers,
-    credentials: "include",
   });
   const data = await res.json();
   if (!res.ok) {
@@ -14,38 +17,14 @@ async function request(path, options = {}) {
   return data;
 }
 
-export function login(employeeId, password) {
-  return request("/login", {
-    method: "POST",
-    body: JSON.stringify({ employee_id: employeeId, password }),
-  });
+export function getMe(token) {
+  return request("/me", token);
 }
 
-export function verifyMfa(mfaToken, code) {
-  return request("/mfa/verify", {
-    method: "POST",
-    body: JSON.stringify({ mfa_token: mfaToken, code }),
-  });
+export function getAuditLogs(token, page = 1, perPage = 50) {
+  return request(`/audit-logs?page=${page}&per_page=${perPage}`, token);
 }
 
-export function setupMfa(setupToken) {
-  return request("/mfa/setup", {
-    method: "POST",
-    body: JSON.stringify({ setup_token: setupToken }),
-  });
-}
-
-export function confirmMfaSetup(setupToken, code) {
-  return request("/mfa/setup/confirm", {
-    method: "POST",
-    body: JSON.stringify({ setup_token: setupToken, code }),
-  });
-}
-
-export function logout() {
-  return request("/logout", { method: "POST" });
-}
-
-export function getMe() {
-  return request("/me");
+export function logout(token) {
+  return request("/logout", token, { method: "POST" });
 }

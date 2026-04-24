@@ -1,18 +1,6 @@
-from sqlalchemy import Boolean, Column, DateTime, Integer, String, func
+from sqlalchemy import Column, DateTime, Integer, String, func
 
 from database import Base
-
-
-class User(Base):
-    __tablename__ = "users"
-
-    id = Column(Integer, primary_key=True, index=True)
-    employee_id = Column(String, unique=True, index=True, nullable=False)
-    display_name = Column(String, nullable=True)
-    email = Column(String, nullable=True)
-    groups = Column(String, nullable=True)
-    totp_secret = Column(String, nullable=True)
-    totp_enabled = Column(Boolean, default=False)
 
 
 class AuditLog(Base):
