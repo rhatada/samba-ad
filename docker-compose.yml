@@ -20,15 +20,20 @@ services:
       retries: 30
       start_period: 30s
 
-  redis:
-    image: redis:7-alpine
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: start-dev --import-realm
+    environment:
+      - KEYCLOAK_ADMIN=admin
+      - KEYCLOAK_ADMIN_PASSWORD=admin
+      - KC_HEALTH_ENABLED=true
     ports:
-      - "6379:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 5
+      - "8080:8080"
+    volumes:
+      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:z
+    depends_on:
+      samba-ad:
+        condition: service_healthy
 
   backend:
     build:
@@ -38,19 +43,12 @@ services:
     volumes:
       - ./backend:/app:z
     environment:
-      - LDAP_HOST=ldap://samba-ad
-      - LDAP_BASE_DN=DC=corp,DC=local
-      - LDAP_BIND_DN=CN=Administrator,CN=Users,DC=corp,DC=local
-      - LDAP_BIND_PASSWORD=P@ssw0rd!2024
-      - LDAP_USER_SEARCH_BASE=CN=Users,DC=corp,DC=local
-      - LDAP_MFA_REQUIRED_GROUPS=MFA-Required
-      - REDIS_URL=redis://redis:6379/0
-      - SESSION_TTL=3600
-      - SECRET_KEY=dev-secret-key-change-in-production
+      - KEYCLOAK_URL=http://keycloak:8080
+      - KEYCLOAK_ISSUER_URL=http://localhost:8080
+      - KEYCLOAK_REALM=corp
+      - KEYCLOAK_CLIENT_ID=corp-app
     depends_on:
       samba-ad:
-        condition: service_healthy
-      redis:
         condition: service_healthy
 
   frontend:
@@ -62,7 +60,9 @@ services:
       - ./frontend:/app:z
       - frontend-node-modules:/app/node_modules
     environment:
-      - API_URL=http://backend:8000
+      - VITE_KEYCLOAK_URL=http://localhost:8080
+      - VITE_KEYCLOAK_REALM=corp
+      - VITE_KEYCLOAK_CLIENT_ID=corp-app
     depends_on:
       - backend
 
